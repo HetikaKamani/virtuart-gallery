@@ -1,0 +1,265 @@
+ <!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VirtuArt Gallery</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+  
+     #gallery {
+      column-count: 1;
+      column-gap: 1rem;
+    }
+    @media (min-width: 640px) {
+      #gallery { column-count: 2; }
+    }
+    @media (min-width: 768px) {
+      #gallery { column-count: 3; }
+    }
+    @media (min-width: 1024px) {
+      #gallery { column-count: 4; }
+    }
+   
+
+    .masonry-item {
+      break-inside: avoid;
+      margin-bottom: 1rem;
+      position: relative;
+      cursor: pointer;
+    }/*
+    .masonry-item img {
+      display: block;
+      width: 100%;
+      border-radius: 0.75rem;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+    } */
+
+
+    .masonry-item img {
+  width: 100%;
+  height: auto;
+  border-radius: 0.75rem;
+}
+
+    .overlay {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: rgba(0,0,0,0.4);
+      opacity: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.3s;
+      border-radius: 0.75rem;
+    }
+    .masonry-item:hover .overlay {
+      opacity: 1;
+    }
+    .like-btn {
+      color: white;
+      font-size: 2rem;
+      cursor: pointer;
+      transition: transform 0.2s;
+    }
+    /* .like-btn.liked { color:red; } */
+    .like-btn:hover { transform: scale(1.2); }
+  </style>
+</head>
+<body class="bg-white text-gray-800">
+
+
+  <nav class="flex items-center justify-between p-4 shadow">
+    <div class="text-2xl font-bold">VirtuArt</div>
+    <div class="hidden md:flex space-x-6 items-center">
+      <input id="searchInput" type="text" placeholder="Search artworks..." 
+             class="px-4 py-2 border rounded-lg shadow focus:outline-none focus:ring w-64">
+      <a href="gallery.html" class="hover:scale-105 transition text-lg">Gallery</a>
+      <a href="#" id="likedLink" class="hover:scale-105 transition text-lg">Liked</a>
+      <a href="about.html" class="hover:scale-105 transition text-lg">About Us</a>
+    </div>
+  </nav>
+
+
+  <div id="gallery" class="p-6"></div>
+
+
+
+  <div id="artModal" class="fixed inset-0 bg-black bg-opacity-70 hidden items-center justify-center z-50">
+    <div class="bg-white p-6 rounded-lg max-w-xl w-11/12 md:w-2/3 relative max-h-[90vh] overflow-y-auto">
+      <button id="modalClose" class="absolute top-3 right-4 text-3xl font-bold text-gray-600 hover:text-black">&times;</button>
+      <img id="modalImg" src="" alt="Artwork" class="w-full rounded-lg shadow mb-4">
+      <h3 id="modalTitle" class="text-xl font-bold mb-2"></h3>
+      <p id="modalArtist" class="text-gray-700 mb-2"></p>
+      <div id="modalDetails" class="text-sm text-gray-600 mb-4 space-y-1"></div>
+      <button id="modalLike" class="like-btn text-3xl">❤</button>
+    </div>
+  </div>
+
+  <script>
+ 
+    const gallery = document.getElementById('gallery');
+    const likedLink = document.getElementById('likedLink');
+    const searchInput = document.getElementById('searchInput');
+
+    let allArtworks = [];
+    let likedArtworks = JSON.parse(localStorage.getItem('likedArtworks')) || [];
+
+    // Modal elements
+    const artModal = document.getElementById('artModal');
+    const modalImg = document.getElementById('modalImg');
+    const modalTitle = document.getElementById('modalTitle');
+    const modalArtist = document.getElementById('modalArtist');
+    const modalDetails = document.getElementById('modalDetails');
+    const modalClose = document.getElementById('modalClose');
+    const modalLike = document.getElementById('modalLike');
+
+    function renderGallery(artworks) {
+      gallery.innerHTML = '';
+      artworks.forEach(artwork => {
+        const div = document.createElement('div');
+        div.classList.add('masonry-item');
+   
+        div.innerHTML = `
+  <img 
+    src="${artwork.imgSrc}" 
+    alt="${artwork.title}" 
+    referrerpolicy="no-referrer"
+    loading="lazy"
+  >
+  <div class="overlay">
+    <span class="like-btn ${artwork.liked ? 'liked' : ''}">❤</span>
+  </div>
+  <p class="mt-2 text-center font-medium text-gray-700">
+    ${artwork.title} – ${artwork.artist}
+  </p>
+`;
+
+        gallery.appendChild(div);
+
+
+
+    
+        const likeBtn = div.querySelector('.like-btn');
+        likeBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          artwork.liked = !artwork.liked;
+          if (artwork.liked) {
+            if (!likedArtworks.some(a => a.title === artwork.title)) likedArtworks.push(artwork);
+          } else {
+            likedArtworks = likedArtworks.filter(a => a.title !== artwork.title);
+          }
+          localStorage.setItem('likedArtworks', JSON.stringify(likedArtworks));
+          applySearchFilter();
+        });
+
+
+
+        div.addEventListener('click', () => openModal(artwork));
+      });
+    }
+
+    function applySearchFilter() {
+      const term = searchInput.value.toLowerCase();
+      const filtered = allArtworks.filter(art => 
+        art.title.toLowerCase().includes(term) || 
+        art.artist.toLowerCase().includes(term)
+      );
+      renderGallery(filtered);
+    }
+
+    let debounceTimer;
+    searchInput.addEventListener('input', () => {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(applySearchFilter, 300);
+    });
+
+    likedLink.addEventListener('click', (e) => {
+      e.preventDefault();
+      renderGallery(likedArtworks);
+    });
+
+
+
+    function openModal(artwork) {
+      modalImg.src = artwork.imgSrc;
+      modalTitle.textContent = artwork.title;
+      modalArtist.textContent = artwork.artist;
+      modalDetails.innerHTML = `
+        <p><strong>Date:</strong> ${artwork.dated || "Unknown"}</p>
+        <p><strong>Technique:</strong> ${artwork.technique || "N/A"}</p>
+        <p><strong>Medium:</strong> ${artwork.medium || "N/A"}</p>
+        <p><strong>Dimensions:</strong> ${artwork.dimensions || "N/A"}</p>
+        <p><strong>Culture:</strong> ${artwork.culture || "N/A"}</p>
+        <p><strong>Credit:</strong> ${artwork.details || "N/A"}</p>
+      `;
+      modalLike.classList.toggle('liked', artwork.liked);
+
+      modalLike.onclick = () => {
+        artwork.liked = !artwork.liked;
+        modalLike.classList.toggle('liked', artwork.liked);
+        if (artwork.liked) {
+          if (!likedArtworks.some(a => a.title === artwork.title)) likedArtworks.push(artwork);
+        } else {
+          likedArtworks = likedArtworks.filter(a => a.title !== artwork.title);
+        }
+        localStorage.setItem('likedArtworks', JSON.stringify(likedArtworks));
+        applySearchFilter();
+      };
+
+      artModal.classList.remove('hidden');
+      artModal.classList.add('flex');
+    }
+
+    modalClose.addEventListener('click', () => {
+      artModal.classList.add('hidden');
+      artModal.classList.remove('flex');
+    });
+
+    artModal.addEventListener('click', (e) => {
+      if (e.target === artModal) {
+        artModal.classList.add('hidden');
+        artModal.classList.remove('flex');
+      }
+    });
+
+
+async function fetchArtworks() {
+  const url =
+    "https://api.harvardartmuseums.org/object" +
+    "?apikey=965ab81a-2014-4546-a28a-3455b177b5f4" +
+    "&classification=Paintings" +
+    "&q=nature" +
+    "&size=12";
+
+  const res = await fetch(url);
+  const data = await res.json();
+
+  allArtworks = data.records.map(r => ({
+    title: r.title || "Untitled",
+    artist: r.people?.[0]?.name || "Unknown",
+
+
+    imgSrc: `https://picsum.photos/400/600?random=${r.id}`,
+
+    dated: r.dated || "",
+    technique: r.technique || "",
+    culture: r.culture || "",
+    medium: r.medium || "",
+    dimensions: r.dimensions || "",
+    details: r.creditline || "",
+    liked: likedArtworks.some(a => a.title === r.title)
+  }));
+
+  renderGallery(allArtworks);
+}
+
+fetchArtworks();
+
+
+
+
+  </script>
+</body>
+</html>
